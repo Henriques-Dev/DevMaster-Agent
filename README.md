@@ -24,14 +24,27 @@ Este repositório contém a estrutura base para desenvolver um agente AI no n8n,
 
 1. Clone o repositório:
    - `git clone https://github.com/Henriques-Dev/DevMaster-Agent.git`
-2. Crie seu arquivo `.env` baseado em um `.env.example` (a ser detalhado nas próximas etapas), sem incluir segredos no versionamento.
-3. Suba o ambiente (quando disponível o docker-compose): `docker compose up -d`.
+2. Inicie a infraestrutura local (Redis, Qdrant, n8n) utilizando os comandos:
+   - `docker compose build --no-cache`
+   - `docker compose up -d`
+   Este processo construirá as imagens necessárias, iniciará os containers Docker e validará a saúde dos serviços.
+
+## Verificação de Saúde dos Serviços
+
+Após a inicialização, você pode verificar o status de saúde de cada serviço com os seguintes comandos:
+
+- Qdrant: `docker inspect --format='{{json .State.Health.Status}}' devmaster_qdrant`
+- n8n: `docker inspect --format='{{json .State.Health.Status}}' devmaster_n8n`
+
+Ambos devem retornar "healthy" se tudo estiver correto.
 
 ## Execução (n8n)
 
-- Execute o n8n localmente via Docker (preferencial) ou instalação direta.
+- A interface do n8n estará disponível em `http://localhost:5678` após a inicialização bem-sucedida da infraestrutura.
 - Importe os workflows do diretório `workflows/`.
 - Configure credenciais de serviços via `.env` (nunca comite segredos).
+
+
 
 ## Fluxo de Branches
 

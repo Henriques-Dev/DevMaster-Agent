@@ -1,0 +1,90 @@
+# docker-compose.yml
+# DevMaster-Agent - Production Ready
+
+x-restart-policy: &restart_policy
+  restart: unless-stopped
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: devmaster_redis
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - ./data/redis:/data
+    <<: *restart_policy
+    networks:
+      - devmaster_net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+  qdrant:
+    build:
+      context: .
+      dockerfile: Dockerfile.qdrant
+    image: devmaster-agent-qdrant:1.15.5
+    container_name: devmaster_qdrant
+    ports:
+      - "${QDRANT_PORT:-6333}:6333"
+    environment:
+      - QDRANT__SERVICE__API_KEY=${QDRANT_API_KEY:-devmaster_local_key_2025}
+      - QDRANT__STORAGE__OPTIMIZER_THRESHOLD=${QDRANT_OPTIMIZER_THRESHOLD:-20000}
+    volumes:
+      - ./data/qdrant:/qdrant/storage
+    <<: *restart_policy
+    networks:
+      - devmaster_net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:6333/readyz || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  n8n:
+    build:
+      context: .
+      dockerfile: Dockerfile.n8n
+    image: devmaster-agent-n8n:1.55.1
+    container_name: devmaster_n8n
+    ports:
+      - "${N8N_PORT:-5678}:5678"
+    env_file:
+      - ./.env
+    environment:
+      - N8N_HOST=${N8N_HOST:-localhost}
+      - N8N_PORT=${N8N_PORT:-5678}
+      - N8N_PROTOCOL=${N8N_PROTOCOL:-http}
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY}
+      - DB_TYPE=sqlite
+      - DB_SQLITE_PATH=/data/db/database.sqlite
+      - EXECUTIONS_SAVE_DATA_ON_ERROR=all
+      - EXECUTIONS_SAVE_DATA_ON_SUCCESS=none
+      - EXECUTIONS_DATA_PRUNE=true
+      - EXECUTIONS_DATA_MAX_AGE=336
+    volumes:
+      - ./data/n8n:/home/node/.n8n
+      - ./data/db:/data/db
+    <<: *restart_policy
+    depends_on:
+      redis:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+    networks:
+      - devmaster_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:5678/rest/health || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 6
+      start_period: 60s
+
+networks:
+  devmaster_net:
+    name: devmaster_net

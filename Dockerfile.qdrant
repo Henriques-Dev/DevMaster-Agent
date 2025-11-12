@@ -1,0 +1,21 @@
+# Dockerfile.qdrant
+# Base: versão dev (tem apt disponível, compatível com linux/amd64 sem GPU)
+FROM qdrant/qdrant:dev
+
+# Rodamos como root temporariamente (dev image permite isso)
+USER root
+
+# Instalação de dependências mínimas para healthcheck e certificados HTTPS
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends curl ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+
+# Não criamos usuário 'qdrant', apenas garantimos permissão segura
+RUN mkdir -p /qdrant/storage && chown -R 1000:1000 /qdrant
+
+# Mantemos execução como root (evita erro de usuário ausente)
+USER root
+
+# Healthcheck — verifica o endpoint de readiness
+HEALTHCHECK --interval=10s --timeout=5s --start-period=15s --retries=3 \
+ CMD curl -fsS http://localhost:6333/readyz || exit 1

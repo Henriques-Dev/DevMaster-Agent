@@ -1,0 +1,17 @@
+# Dockerfile.n8n
+# Base image pinned to a known version (change tag if you bump n8n)
+FROM n8nio/n8n:1.55.1
+
+# Use root briefly to install a tiny tool (wget) for healthchecks
+USER root
+
+# Alpine-based image: use apk to install wget and ca-certificates (no cache)
+# wget is small and sufficient for HTTP probes.
+RUN apk add --no-cache wget ca-certificates
+
+# Revert to non-root user for runtime safety
+USER node
+
+# Note:
+# - Keep healthchecks in docker-compose.yml (flexible, no rebuild needed to tune).
+# - Do NOT include secrets or config in the image.
